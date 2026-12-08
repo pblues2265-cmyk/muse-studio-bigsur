@@ -1,0 +1,94 @@
+name: Build macOS 11 Big Sur (Intel x64) DMG
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag (e.g. v1.0.0-bigsur)"
+        required: true
+        default: "v1.0.0-bigsur"
+      publish_release:
+        description: "Publish GitHub Release with DMG"
+        type: boolean
+        required: true
+        default: true
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-bigsur-x64:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Typecheck & Build renderer + Electron main
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Package macOS Big Sur Intel x64 DMG
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npx electron-builder --mac dmg --x64 --publish never
+          ls -lh release/
+
+      - name: Verify macOS x86_64 binary & minimum system version
+        run: |
+          APP_BIN="release/mac/Muse Studio.app/Contents/MacOS/Muse Studio"
+          file "$APP_BIN"
+          plutil -p "release/mac/Muse Studio.app/Contents/Info.plist" | grep -i LSMinimumSystemVersion || true
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-studio-bigsur-x64-dmg
+          path: release/*.dmg
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          DMG_FILE=$(ls release/*.dmg | head -n 1)
+          echo "Publishing $DMG_FILE under tag $TAG"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DMG_FILE" --clobber
+          else
+            gh release create "$TAG" "$DMG_FILE" \
+              --title "Muse Studio $TAG (macOS 11 Big Sur Intel x64)" \
+              --notes "Dibangun dari awal menggunakan Electron 37 (Chromium 138) khusus macOS 11 Big Sur (MacBook Pro 2013 Intel x86_64).
+
+### Fitur Utama
+- **Sesi Chromium Terisolasi per Akun**: Cookie & login Muse/Meta AI, Google AI Pro (Gemini), YouTube, FB/IG, TikTok, Shopee tersimpan permanen di disk (refresh tidak bikin sesi habis, tidak ada tombol Continue macet).
+- **Grup Tim @Mention & Standby**: Buat grup berisi banyak agen, perintah agen tertentu dengan \`@NamaPeran\`, agen lain otomatis membaca konteks grup & standby menunggu giliran.
+- **Studio Produksi (Preview → Revisi → ACC → Lanjut)**: Preview hasil teks/gambar/video, edit langsung, kirim catatan revisi + foto referensi, lalu ACC untuk lanjut ke tahap berikutnya.
+- **Hub Bisnis Gratis (Tanpa API Berbayar)**: Alur Bisnis Manual Builder, Affiliate Video (Shopee/TikTok + Export Script FFmpeg \`.sh\`), Multi-Muse Listing (Digital/Lagu/Shopee + Optimasi Screenshot Kompetitor + Export CSV).
+- **Auto-Post Multi-Akun**: Antrean posting untuk banyak akun YouTube, FB, IG, TikTok, Shopee.
+- **Mode Hemat RAM**: Kontrol maksimal tab Chromium aktif + tombol Bebaskan RAM 1-klik.
+
+### Cara Install di MacBook Pro 2013 (Big Sur)
+1. Download file \`.dmg\` di bawah, buka, lalu seret **Muse Studio.app** ke folder **Applications**.
+2. Karena aplikasi gratis tanpa sertifikat Apple Developer berbayar, jalankan 1x di Terminal:
+\`\`\`bash
+sudo xattr -rd com.apple.quarantine \"/Applications/Muse Studio.app\"
+\`\`\`
+3. Buka **Muse Studio** dari Applications!"
+          fi

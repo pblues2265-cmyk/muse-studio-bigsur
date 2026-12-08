@@ -1,0 +1,185 @@
+export type AccountRole = "muse_video" | "muse_text" | "google_pro" | "publisher";
+
+export type PlatformPresetId =
+  | "muse"
+  | "gemini"
+  | "youtube_studio"
+  | "meta_suite"
+  | "tiktok_studio"
+  | "shopee_seller"
+  | "lynk_id"
+  | "gumroad"
+  | "beatstars"
+  | "soundon"
+  | "custom";
+
+export interface AccountItem {
+  id: string;
+  alias: string;
+  platform: PlatformPresetId;
+  url: string;
+  role: AccountRole;
+  proxy: string; // e.g. "", "http://host:port", "socks5://user:pass@host:port"
+  timezone: string; // e.g. "Asia/Jakarta", "America/New_York"
+  notes: string;
+  createdAt: number;
+  lastUsedAt: number;
+}
+
+export interface MediaAttachment {
+  kind: "image" | "video" | "file";
+  url: string;
+  name: string;
+  localPath?: string;
+}
+
+export interface GroupMemberConfig {
+  accountId: string;
+  roleName: string; // e.g. "Riset", "Script", "Video", "Desain"
+  instruction: string;
+}
+
+export interface GroupMessage {
+  id: string;
+  senderType: "user" | "agent" | "system";
+  accountId?: string;
+  senderName: string;
+  roleName?: string;
+  content: string;
+  attachments: MediaAttachment[];
+  mentionedAccountIds: string[];
+  status: "done" | "running" | "error";
+  errorText?: string;
+  createdAt: number;
+}
+
+export interface AgentGroup {
+  id: string;
+  name: string;
+  description: string;
+  members: GroupMemberConfig[];
+  messages: GroupMessage[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StepVersion {
+  version: number;
+  promptSent: string;
+  revisionNote?: string;
+  outputText: string;
+  media: MediaAttachment[];
+  createdAt: number;
+}
+
+export interface StudioStep {
+  id: string;
+  title: string;
+  pool: "google_pro" | "muse_text" | "muse_video";
+  accountId: string | null;
+  instruction: string;
+  referenceFiles: MediaAttachment[];
+  status: "idle" | "running" | "review" | "approved" | "error";
+  errorText?: string;
+  versions: StepVersion[];
+  activeVersionIndex: number;
+  editedOutputText: string;
+}
+
+export interface StudioJob {
+  id: string;
+  title: string;
+  sourceType: "flow" | "affiliate" | "shopee_opt" | "listing" | "manual";
+  brief: string;
+  steps: StudioStep[];
+  currentStepIndex: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CustomFlowStep {
+  title: string;
+  pool: "google_pro" | "muse_text" | "muse_video";
+  instruction: string;
+}
+
+export interface BusinessFlow {
+  id: string;
+  name: string;
+  inputLabel: string;
+  targetNote: string;
+  steps: CustomFlowStep[];
+}
+
+export interface AffiliateCampaign {
+  id: string;
+  product: string;
+  platform: string;
+  hookStyle: string;
+  variations: number;
+  notes: string;
+  referenceFiles: MediaAttachment[];
+  studioJobId: string | null;
+  createdAt: number;
+}
+
+export interface ListingItem {
+  id: string;
+  category: "digital" | "music" | "shopee";
+  title: string;
+  marketplace: string;
+  price: string;
+  assetLink: string;
+  seoDesc: string;
+  assignedAccountId: string | null;
+  status: "draft" | "review" | "ready" | "published";
+}
+
+export interface AutoPostItem {
+  id: string;
+  title: string;
+  caption: string;
+  hashtags: string;
+  scheduleNote: string;
+  mediaPath: string;
+  targetAccountIds: string[];
+  status: "queued" | "posted";
+  createdAt: number;
+}
+
+export interface AppSettings {
+  maxActiveWebViews: number; // 1..6, default 2 for MacBook Pro 2013
+  autoScrollOutput: boolean;
+  defaultTimezone: string;
+  responseTimeoutSec: number;
+}
+
+export interface AppState {
+  version: number;
+  accounts: AccountItem[];
+  groups: AgentGroup[];
+  studioJobs: StudioJob[];
+  flows: BusinessFlow[];
+  affiliates: AffiliateCampaign[];
+  listings: ListingItem[];
+  autoPosts: AutoPostItem[];
+  settings: AppSettings;
+}
+
+export interface WebViewStatus {
+  accountId: string | null;
+  url: string;
+  title: string;
+  isLoading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  activeViewIds: string[];
+}
+
+export interface PromptRunResult {
+  ok: boolean;
+  text: string;
+  media: MediaAttachment[];
+  error?: string;
+  needsLogin?: boolean;
+}

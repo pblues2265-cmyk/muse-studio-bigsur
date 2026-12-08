@@ -1,0 +1,63 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { AppState, MediaAttachment, PromptRunResult, WebViewStatus } from "./types";
+
+const api = {
+  getState: (): Promise<AppState> => ipcRenderer.invoke("state:get"),
+  saveState: (next: AppState): Promise<AppState> => ipcRenderer.invoke("state:save", next),
+
+  showWebView: (
+    accountId: string,
+    bounds: { x: number; y: number; width: number; height: number }
+  ): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke("webview:show", accountId, bounds),
+
+  setWebViewBounds: (bounds: { x: number; y: number; width: number; height: number }): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke("webview:setBounds", bounds),
+
+  hideWebView: (): Promise<{ ok: boolean }> => ipcRenderer.invoke("webview:hide"),
+
+  navWebView: (
+    action: "back" | "forward" | "reload" | "home" | "goto" | "devtools",
+    value?: string
+  ): Promise<{ ok: boolean }> => ipcRenderer.invoke("webview:nav", action, value),
+
+  applyAccountConfig: (accountId: string): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke("webview:applyAccountConfig", accountId),
+
+  hibernateOthers: (keepAccountId?: string): Promise<{ ok: boolean; closed: number }> =>
+    ipcRenderer.invoke("webview:hibernateOthers", keepAccountId),
+
+  clearAccountData: (accountId: string): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke("webview:clearAccountData", accountId),
+
+  onWebViewStatus: (cb: (status: WebViewStatus) => void): (() => void) => {
+    const handler = (_ev: Electron.IpcRendererEvent, payload: WebViewStatus) => cb(payload);
+    ipcRenderer.on("webview:status", handler);
+    return () => ipcRenderer.removeListener("webview:status", handler);
+  },
+
+  sendPromptToAccount: (
+    accountId: string,
+    promptText: string,
+    referenceFilePaths: string[]
+  ): Promise<PromptRunResult> => ipcRenderer.invoke("agent:sendPrompt", accountId, promptText, referenceFilePaths),
+
+  captureLatestFromAccount: (accountId: string): Promise<PromptRunResult> =>
+    ipcRenderer.invoke("agent:captureLatest", accountId),
+
+  pickFiles: (opts?: { title?: string; multiple?: boolean }): Promise<MediaAttachment[]> =>
+    ipcRenderer.invoke("util:pickFiles", opts),
+
+  copyClipboard: (text: string): Promise<{ ok: boolean }> => ipcRenderer.invoke("util:copyClipboard", text),
+
+  saveTextFile: (defaultName: string, content: string): Promise<{ ok: boolean; filePath?: string }> =>
+    ipcRenderer.invoke("util:saveTextFile", defaultName, content),
+
+  downloadMedia: (
+    accountId: string,
+    mediaUrl: string,
+    suggestedName: string
+  ): Promise<{ ok: boolean; filePath?: string; error?: string }> =>
+    ipcRenderer.invoke("util:downloadMedia", accountId, mediaUrl, suggestedName),
+};
+
+contextBridge.exposeInMainWorld("museApi", api);
