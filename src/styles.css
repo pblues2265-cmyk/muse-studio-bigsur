@@ -795,3 +795,49 @@ body,
   color: var(--text-muted);
   font-weight: 600;
 }
+
+/* Mobile / Android Responsive Layout */
+@media (max-width: 820px) {
+  .app-shell {
+    flex-direction: column;
+  }
+  .nav-rail {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 6px 8px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    gap: 5px;
+    align-items: center;
+  }
+  .brand-box,
+  .rail-footer {
+    display: none;
+  }
+  .nav-btn {
+    width: auto;
+    padding: 7px 10px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .split-view,
+  .group-layout,
+  .studio-layout {
+    flex-direction: column;
+  }
+  .account-sidebar,
+  .group-list-col,
+  .studio-jobs-col {
+    width: 100%;
+    max-height: 36vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .webview-toolbar {
+    overflow-x: auto;
+  }
+}

@@ -11,6 +11,12 @@ import {
   WebContentsView,
 } from "electron";
 import { StateStore } from "./store";
+import {
+  exportFullSyncBundle,
+  LanSyncServer,
+  restoreCookiesFromBundle,
+  type FullSyncBundle,
+} from "./sync_server";
 import type { AccountItem, AppState, PromptRunResult, WebViewStatus } from "./types";
 import { captureLatestFromWebContents, runPromptInWebContents } from "./web_automation";
 

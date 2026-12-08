@@ -61,6 +61,20 @@ const api = {
     suggestedName: string
   ): Promise<{ ok: boolean; filePath?: string; error?: string }> =>
     ipcRenderer.invoke("util:downloadMedia", accountId, mediaUrl, suggestedName),
+
+  isAndroid: false,
+  syncGetStatus: () => ipcRenderer.invoke("sync:status"),
+  syncStartServer: () => ipcRenderer.invoke("sync:startServer"),
+  syncStopServer: () => ipcRenderer.invoke("sync:stopServer"),
+  syncExportFile: () => ipcRenderer.invoke("sync:exportFile"),
+  syncImportFile: () => ipcRenderer.invoke("sync:importFile"),
+  syncPullLan: (hostPort: string, pin: string) => ipcRenderer.invoke("sync:pullLan", hostPort, pin),
+  syncPushLan: (hostPort: string, pin: string) => ipcRenderer.invoke("sync:pushLan", hostPort, pin),
+  onStateSynced: (cb: (nextState: AppState) => void): (() => void) => {
+    const handler = (_ev: Electron.IpcRendererEvent, payload: AppState) => cb(payload);
+    ipcRenderer.on("state:synced", handler);
+    return () => ipcRenderer.removeListener("state:synced", handler);
+  },
 };
 
 contextBridge.exposeInMainWorld("museApi", api);

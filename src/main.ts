@@ -29,8 +29,10 @@ import {
 } from "./view_hub";
 import { bindStudioTabEvents, renderStudioTab } from "./view_studio";
 import { bindProxyTabEvents, renderProxyTab } from "./view_proxy";
+import { ensureMuseApi } from "./android_bridge";
 
 async function bootstrap(): Promise<void> {
+  ensureMuseApi();
   const initialState = await window.museApi.getState();
 
   const rt: AppRuntime = {
@@ -79,6 +81,12 @@ async function bootstrap(): Promise<void> {
     },
     syncWebViewVisibility: () => syncWebView(rt),
   };
+
+  window.museApi.onStateSynced?.((nextState) => {
+    rt.state = nextState;
+    rt.toast("Data baru diterima dari sinkronisasi perangkat!");
+    rt.render();
+  });
 
   window.museApi.onWebViewStatus((status) => {
     rt.webStatus = status;
@@ -154,7 +162,7 @@ function renderApp(rt: AppRuntime): void {
     { id: "hub", label: "🚀 Hub Bisnis Gratis" },
     { id: "autopost", label: "📤 Auto-Post Multi-Akun", count: rt.state.autoPosts.filter((p) => p.status === "queued").length },
     { id: "proxy", label: "🛡 Proxy & Timezone", count: (rt.state.proxies || []).length },
-    { id: "settings", label: "🔔 Notif & Hemat RAM" },
+    { id: "settings", label: "📱 Sync, Notif & RAM" },
   ];
 
   let mainContent = "";

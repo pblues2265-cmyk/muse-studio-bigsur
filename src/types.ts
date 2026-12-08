@@ -230,6 +230,28 @@ export interface MuseApi {
     mediaUrl: string,
     suggestedName: string
   ) => Promise<{ ok: boolean; filePath?: string; error?: string }>;
+  isAndroid?: boolean;
+  syncGetStatus: () => Promise<LanSyncStatus>;
+  syncStartServer: () => Promise<{ ok: boolean; status?: LanSyncStatus; error?: string }>;
+  syncStopServer: () => Promise<{ ok: boolean; status?: LanSyncStatus }>;
+  syncExportFile: () => Promise<{ ok: boolean; filePath?: string; accounts?: number; cookies?: number; error?: string }>;
+  syncImportFile: () => Promise<{ ok: boolean; state?: AppState; accounts?: number; cookies?: number; error?: string }>;
+  syncPullLan: (
+    hostPort: string,
+    pin: string
+  ) => Promise<{ ok: boolean; state?: AppState; accounts?: number; cookies?: number; error?: string }>;
+  syncPushLan: (
+    hostPort: string,
+    pin: string
+  ) => Promise<{ ok: boolean; accounts?: number; error?: string }>;
+  onStateSynced?: (cb: (nextState: AppState) => void) => () => void;
+}
+
+export interface LanSyncStatus {
+  running: boolean;
+  port: number;
+  pin: string;
+  addresses: string[];
 }
 
 declare global {
