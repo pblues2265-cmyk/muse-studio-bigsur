@@ -147,16 +147,30 @@ export interface AutoPostItem {
   createdAt: number;
 }
 
+export interface ProxyItem {
+  id: string;
+  label: string;
+  url: string; // e.g. socks5://user:pass@host:port or http://host:port
+  timezone: string;
+  lastTestedIp?: string;
+  lastLatencyMs?: number;
+}
+
 export interface AppSettings {
   maxActiveWebViews: number; // 1..6, default 2 for MacBook Pro 2013
   autoScrollOutput: boolean;
   defaultTimezone: string;
   responseTimeoutSec: number;
+  soundEnabled: boolean;
+  soundPreset: "glass" | "ping" | "chime" | "pop";
+  soundVolume: number; // 0..100
+  desktopNotifyEnabled: boolean;
 }
 
 export interface AppState {
   version: number;
   accounts: AccountItem[];
+  proxies: ProxyItem[];
   groups: AgentGroup[];
   studioJobs: StudioJob[];
   flows: BusinessFlow[];

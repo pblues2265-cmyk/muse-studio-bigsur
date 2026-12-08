@@ -1,5 +1,6 @@
 import type { AppRuntime } from "./app_context";
 import { esc, formatTime, uid } from "./presets";
+import { notifyAgentDone } from "./sound";
 import type { AgentGroup, GroupMemberConfig, GroupMessage, MediaAttachment } from "./types";
 
 let groupDraftText = "";
@@ -543,6 +544,7 @@ async function sendGroupCommand(rt: AppRuntime, group: AgentGroup): Promise<void
       item.msg.content = res.text;
       item.msg.attachments = res.media || [];
       item.msg.status = "done";
+      notifyAgentDone(rt.state.settings, `${item.msg.senderName} selesai menjawab`, res.text || "Media baru siap dilihat.");
     } else {
       item.msg.status = "error";
       item.msg.errorText = res.error || "Gagal mendapatkan balasan.";

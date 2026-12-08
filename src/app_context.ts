@@ -8,7 +8,7 @@ import type {
 } from "./types";
 import { uid } from "./presets";
 
-export type MainTab = "accounts" | "groups" | "studio" | "hub" | "autopost" | "settings";
+export type MainTab = "accounts" | "groups" | "studio" | "hub" | "autopost" | "proxy" | "settings";
 export type HubSubTab = "flows" | "affiliate" | "listing";
 
 export interface AppRuntime {

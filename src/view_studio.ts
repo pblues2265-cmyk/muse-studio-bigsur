@@ -1,5 +1,6 @@
 import type { AppRuntime } from "./app_context";
 import { esc, formatTime, poolLabel, uid } from "./presets";
+import { notifyAgentDone } from "./sound";
 import type { MediaAttachment, StudioJob, StudioStep } from "./types";
 
 let revisionDraftText = "";
@@ -464,6 +465,11 @@ export function bindStudioTabEvents(rt: AppRuntime): void {
       step.status = "review";
       step.errorText = undefined;
       if (isRevision) revisionDraftText = "";
+      notifyAgentDone(
+        rt.state.settings,
+        `Studio: ${step.title} selesai (v${nextVer})`,
+        "Siap preview, revisi, atau ACC ke tahap berikutnya."
+      );
       rt.toast(`Tahap ${stepIdx + 1} selesai (v${nextVer})! Silakan preview, revisi, atau ACC.`);
     } else {
       step.status = "error";

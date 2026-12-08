@@ -108,6 +108,7 @@ export function createDefaultState(): AppState {
   return {
     version: 1,
     accounts: [],
+    proxies: [],
     groups: [],
     studioJobs: [],
     flows: DEFAULT_FLOWS,
@@ -119,6 +120,10 @@ export function createDefaultState(): AppState {
       autoScrollOutput: true,
       defaultTimezone: "Asia/Jakarta",
       responseTimeoutSec: 90,
+      soundEnabled: true,
+      soundPreset: "glass",
+      soundVolume: 85,
+      desktopNotifyEnabled: true,
     },
   };
 }
@@ -144,6 +149,7 @@ export class StateStore {
       return {
         version: 1,
         accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
+        proxies: Array.isArray(parsed.proxies) ? parsed.proxies : [],
         groups: Array.isArray(parsed.groups) ? parsed.groups : [],
         studioJobs: Array.isArray(parsed.studioJobs) ? parsed.studioJobs : [],
         flows: Array.isArray(parsed.flows) && parsed.flows.length > 0 ? parsed.flows : defaults.flows,

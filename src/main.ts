@@ -28,6 +28,7 @@ import {
   renderRunFlowModal,
 } from "./view_hub";
 import { bindStudioTabEvents, renderStudioTab } from "./view_studio";
+import { bindProxyTabEvents, renderProxyTab } from "./view_proxy";
 
 async function bootstrap(): Promise<void> {
   const initialState = await window.museApi.getState();
@@ -152,7 +153,8 @@ function renderApp(rt: AppRuntime): void {
     { id: "studio", label: "🎬 Studio (Preview/ACC)", count: rt.state.studioJobs.length },
     { id: "hub", label: "🚀 Hub Bisnis Gratis" },
     { id: "autopost", label: "📤 Auto-Post Multi-Akun", count: rt.state.autoPosts.filter((p) => p.status === "queued").length },
-    { id: "settings", label: "⚙ Hemat RAM & Setup" },
+    { id: "proxy", label: "🛡 Proxy & Timezone", count: (rt.state.proxies || []).length },
+    { id: "settings", label: "🔔 Notif & Hemat RAM" },
   ];
 
   let mainContent = "";
@@ -161,6 +163,7 @@ function renderApp(rt: AppRuntime): void {
   else if (rt.activeTab === "studio") mainContent = renderStudioTab(rt);
   else if (rt.activeTab === "hub") mainContent = renderHubTab(rt);
   else if (rt.activeTab === "autopost") mainContent = renderAutoPostTab(rt);
+  else if (rt.activeTab === "proxy") mainContent = renderProxyTab(rt);
   else mainContent = renderSettingsTab(rt);
 
   let modalHtml = "";
@@ -220,6 +223,7 @@ function renderApp(rt: AppRuntime): void {
   else if (rt.activeTab === "studio") bindStudioTabEvents(rt);
   else if (rt.activeTab === "hub") bindHubTabEvents(rt);
   else if (rt.activeTab === "autopost") bindAutoPostTabEvents(rt);
+  else if (rt.activeTab === "proxy") bindProxyTabEvents(rt);
   else bindSettingsTabEvents(rt);
 
   // Bind active modal

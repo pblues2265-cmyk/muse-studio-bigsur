@@ -1,5 +1,6 @@
 import type { AppRuntime } from "./app_context";
 import { esc, TIMEZONE_PRESETS, uid } from "./presets";
+import { playTonePreset } from "./sound";
 
 let postTitle = "";
 let postCaption = "";
@@ -211,17 +212,51 @@ export function renderSettingsTab(rt: AppRuntime): string {
     <div class="page-wrap">
       <div class="page-topbar">
         <div>
-          <div class="pane-title">Pengaturan &amp; Mode Hemat RAM MacBook Pro 2013 (Big Sur)</div>
-          <div class="subtext" style="margin:0;">Optimasi performa agar lancar dipakai dengan banyak akun sekaligus tanpa boros memori.</div>
+          <div class="pane-title">🔔 Suara Notifikasi, Hemat RAM &amp; Pengaturan (Big Sur)</div>
+          <div class="subtext" style="margin:0;">Atur bunyi notifikasi saat agen selesai menjawab, serta optimasi RAM MacBook Pro 2013.</div>
         </div>
       </div>
       <div class="page-body">
         <div class="grid-2">
           <div class="card">
-            <div class="card-title">Hemat RAM &amp; Performa WebView</div>
+            <div class="card-title">🔔 Suara Notifikasi Balasan Agen</div>
+            <p class="subtext">Otomatis berbunyi &amp; muncul notif macOS saat agen selesai menjawab di <strong>Grup Tim</strong> atau <strong>Studio Produksi</strong>.</p>
+            <div class="field-group">
+              <label class="row-flex" style="cursor:pointer;">
+                <input type="checkbox" id="set-sound-enabled" ${s.soundEnabled !== false ? "checked" : ""} />
+                <strong>Aktifkan Suara Notifikasi</strong>
+              </label>
+            </div>
+            <div class="field-group">
+              <label class="row-flex" style="cursor:pointer;">
+                <input type="checkbox" id="set-desktop-notify" ${s.desktopNotifyEnabled !== false ? "checked" : ""} />
+                <span>Tampilkan Banner Notifikasi Desktop macOS</span>
+              </label>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Pilihan Nada Notifikasi</label>
+              <select id="set-sound-preset" class="select">
+                <option value="glass" ${s.soundPreset === "glass" ? "selected" : ""}>Glass (Klasik macOS)</option>
+                <option value="ping" ${s.soundPreset === "ping" ? "selected" : ""}>Ping (Cepat &amp; Tajam)</option>
+                <option value="chime" ${s.soundPreset === "chime" ? "selected" : ""}>Chime (3 Nada Lembut)</option>
+                <option value="pop" ${s.soundPreset === "pop" ? "selected" : ""}>Pop (Ringkas)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Volume Suara: <strong id="set-vol-label">${s.soundVolume ?? 85}%</strong></label>
+              <input id="set-sound-volume" type="range" min="10" max="100" value="${s.soundVolume ?? 85}" style="width:100%;" />
+            </div>
+            <div class="row-flex" style="margin-top:8px;">
+              <button class="btn btn-primary" id="btn-test-sound" type="button">🔊 Tes Suara Sekarang</button>
+              <button class="btn" id="btn-save-sound" type="button">💾 Simpan Pengaturan Notif</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">❄ Hemat RAM &amp; Performa MacBook Pro 2013</div>
             <p class="subtext">Saat ini ada <strong>${activeCount}</strong> tab Chromium aktif di RAM. Tab yang di-hibernasi tetap menyimpan sesi login permanen di disk (tidak akan logout).</p>
             <div class="field-group">
-              <label class="field-label">Maksimal Tab Chromium Aktif Bersamaan (Rekomendasi MacBook 2013: 2)</label>
+              <label class="field-label">Maksimal Tab Chromium Aktif Bersamaan (Rekomendasi Big Sur: 2)</label>
               <select id="set-max-views" class="select">
                 <option value="1" ${s.maxActiveWebViews === 1 ? "selected" : ""}>1 Tab (Super Hemat RAM 4GB/8GB)</option>
                 <option value="2" ${s.maxActiveWebViews === 2 ? "selected" : ""}>2 Tab (Seimbang — Rekomendasi Big Sur)</option>
@@ -243,21 +278,8 @@ export function renderSettingsTab(rt: AppRuntime): string {
             </div>
             <div class="row-flex" style="margin-top:10px;">
               <button class="btn btn-primary" id="btn-save-settings" type="button">💾 Simpan Pengaturan</button>
-              <button class="btn" id="btn-hibernate-all" type="button">❄ Hibernasi Semua Tab (Bebaskan RAM)</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title">Backup &amp; Informasi Aplikasi</div>
-            <p class="subtext">
-              <strong>Muse Studio v1.0.0</strong> dibangun dari nol khusus untuk <strong>macOS 11 Big Sur (Intel x86_64)</strong> menggunakan <strong>Electron 37 (Chromium 138)</strong>.<br/><br/>
-              ✅ Login Muse / Meta AI &amp; Google Pro mulus (tidak macet tombol Continue)<br/>
-              ✅ Sesi terisolasi per akun di disk (refresh tidak bikin sesi habis)<br/>
-              ✅ Jumlah akun tidak terbatas &amp; multi-akun per platform<br/>
-              ✅ 100% gratis tanpa API berbayar
-            </p>
-            <div class="row-flex">
-              <button class="btn" id="btn-export-backup" type="button">⬇ Export Backup Data (.json)</button>
+              <button class="btn" id="btn-hibernate-all" type="button">❄ Hibernasi Semua Tab</button>
+              <button class="btn" id="btn-export-backup" type="button">⬇ Backup JSON</button>
             </div>
           </div>
         </div>
@@ -267,18 +289,47 @@ export function renderSettingsTab(rt: AppRuntime): string {
 }
 
 export function bindSettingsTabEvents(rt: AppRuntime): void {
-  document.getElementById("btn-save-settings")?.addEventListener("click", async () => {
+  const volInput = document.getElementById("set-sound-volume") as HTMLInputElement | null;
+  const volLabel = document.getElementById("set-vol-label");
+  volInput?.addEventListener("input", () => {
+    if (volLabel && volInput) volLabel.textContent = `${volInput.value}%`;
+  });
+
+  document.getElementById("btn-test-sound")?.addEventListener("click", () => {
+    const preset = ((document.getElementById("set-sound-preset") as HTMLSelectElement)?.value ||
+      "glass") as "glass" | "ping" | "chime" | "pop";
+    const vol = Number((document.getElementById("set-sound-volume") as HTMLInputElement)?.value || 85);
+    playTonePreset(preset, vol);
+    rt.toast(`Memutar nada "${preset}" (${vol}%)`);
+  });
+
+  const saveAllSettings = async () => {
+    rt.state.settings.soundEnabled = Boolean(
+      (document.getElementById("set-sound-enabled") as HTMLInputElement)?.checked
+    );
+    rt.state.settings.desktopNotifyEnabled = Boolean(
+      (document.getElementById("set-desktop-notify") as HTMLInputElement)?.checked
+    );
+    rt.state.settings.soundPreset = ((document.getElementById("set-sound-preset") as HTMLSelectElement)?.value ||
+      "glass") as "glass" | "ping" | "chime" | "pop";
+    rt.state.settings.soundVolume = Number(
+      (document.getElementById("set-sound-volume") as HTMLInputElement)?.value || 85
+    );
     rt.state.settings.maxActiveWebViews = Number(
-      (document.getElementById("set-max-views") as HTMLSelectElement).value || 2
+      (document.getElementById("set-max-views") as HTMLSelectElement)?.value || 2
     );
     rt.state.settings.responseTimeoutSec = Number(
-      (document.getElementById("set-timeout") as HTMLInputElement).value || 90
+      (document.getElementById("set-timeout") as HTMLInputElement)?.value || 90
     );
-    rt.state.settings.defaultTimezone = (document.getElementById("set-tz") as HTMLSelectElement).value;
+    rt.state.settings.defaultTimezone =
+      (document.getElementById("set-tz") as HTMLSelectElement)?.value || "Asia/Jakarta";
     await rt.persist();
-    rt.toast("Pengaturan disimpan.");
+    rt.toast("Pengaturan notifikasi & hemat RAM disimpan!");
     rt.render();
-  });
+  };
+
+  document.getElementById("btn-save-sound")?.addEventListener("click", saveAllSettings);
+  document.getElementById("btn-save-settings")?.addEventListener("click", saveAllSettings);
 
   document.getElementById("btn-hibernate-all")?.addEventListener("click", async () => {
     const res = await window.museApi.hibernateOthers(undefined);

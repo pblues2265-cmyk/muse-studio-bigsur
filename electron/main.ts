@@ -397,6 +397,31 @@ function registerIpcHandlers(): void {
     return { ok: true };
   });
 
+  ipcMain.handle("proxy:test", async (_ev, proxyUrl: string) => {
+    const started = Date.now();
+    try {
+      const ses = session.fromPartition(`temp-proxy-test-${Date.now()}`);
+      const parsed = parseProxyInput(proxyUrl);
+      if (parsed.proxyRules) {
+        await ses.setProxy({ proxyRules: parsed.proxyRules });
+      } else {
+        await ses.setProxy({ mode: "direct" });
+      }
+      const resp = await ses.fetch("https://api.ipify.org?format=json");
+      if (!resp.ok) {
+        return { ok: false, error: `HTTP ${resp.status}` };
+      }
+      const data = (await resp.json()) as { ip?: string };
+      return {
+        ok: true,
+        ip: data.ip || "Terhubung",
+        latencyMs: Date.now() - started,
+      };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
   ipcMain.handle("webview:hibernateOthers", (_ev, keepAccountId?: string) => {
     let closed = 0;
     for (const id of Array.from(managedViews.keys())) {

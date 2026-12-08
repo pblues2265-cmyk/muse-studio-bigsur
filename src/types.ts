@@ -147,16 +147,30 @@ export interface AutoPostItem {
   createdAt: number;
 }
 
+export interface ProxyItem {
+  id: string;
+  label: string;
+  url: string;
+  timezone: string;
+  lastTestedIp?: string;
+  lastLatencyMs?: number;
+}
+
 export interface AppSettings {
   maxActiveWebViews: number;
   autoScrollOutput: boolean;
   defaultTimezone: string;
   responseTimeoutSec: number;
+  soundEnabled: boolean;
+  soundPreset: "glass" | "ping" | "chime" | "pop";
+  soundVolume: number;
+  desktopNotifyEnabled: boolean;
 }
 
 export interface AppState {
   version: number;
   accounts: AccountItem[];
+  proxies: ProxyItem[];
   groups: AgentGroup[];
   studioJobs: StudioJob[];
   flows: BusinessFlow[];
@@ -198,6 +212,7 @@ export interface MuseApi {
     value?: string
   ) => Promise<{ ok: boolean }>;
   applyAccountConfig: (accountId: string) => Promise<{ ok: boolean }>;
+  testProxy: (proxyUrl: string) => Promise<{ ok: boolean; ip?: string; latencyMs?: number; error?: string }>;
   hibernateOthers: (keepAccountId?: string) => Promise<{ ok: boolean; closed: number }>;
   clearAccountData: (accountId: string) => Promise<{ ok: boolean }>;
   onWebViewStatus: (cb: (status: WebViewStatus) => void) => () => void;

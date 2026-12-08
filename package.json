@@ -1,6 +1,6 @@
 {
   "name": "muse-studio-bigsur",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Muse Studio — Multi-Agent Account Manager, Grup Tim @Mention & Standby, Studio Produksi (Preview/Revisi/ACC), dan Hub Bisnis Gratis untuk macOS 11 Big Sur (Intel x86_64)",
   "main": "dist-electron/main.js",
   "author": "Muse Studio",
