@@ -69,26 +69,30 @@ jobs:
           fi
           DMG_FILE=$(ls release/*.dmg | head -n 1)
           echo "Publishing $DMG_FILE under tag $TAG"
+          cat > /tmp/release_notes.md <<'NOTES_EOF'
+          Dibangun dari awal menggunakan Electron 37 (Chromium 138) khusus macOS 11 Big Sur (MacBook Pro 2013 Intel x86_64).
+
+          ### Fitur Utama
+          - **Sesi Chromium Terisolasi per Akun**: Cookie & login Muse/Meta AI, Google AI Pro (Gemini), YouTube, FB/IG, TikTok, Shopee tersimpan permanen di disk (refresh tidak bikin sesi habis, tombol Continue tidak macet).
+          - **Grup Tim @Mention & Standby**: Buat grup berisi banyak agen, perintah agen tertentu dengan `@NamaPeran`, agen lain otomatis membaca konteks grup & standby menunggu giliran.
+          - **Studio Produksi (Preview -> Revisi -> ACC -> Lanjut)**: Preview hasil teks/gambar/video, edit langsung, kirim catatan revisi + foto referensi, lalu ACC untuk lanjut ke tahap berikutnya.
+          - **Hub Bisnis Gratis (Tanpa API Berbayar)**: Alur Bisnis Manual Builder, Affiliate Video (Shopee/TikTok + Export Script FFmpeg `.sh`), Multi-Muse Listing (Digital/Lagu/Shopee + Optimasi Screenshot Kompetitor + Export CSV).
+          - **Auto-Post Multi-Akun**: Antrean posting untuk banyak akun YouTube, FB, IG, TikTok, Shopee.
+          - **Mode Hemat RAM**: Kontrol maksimal tab Chromium aktif + tombol Bebaskan RAM 1-klik.
+
+          ### Cara Install di MacBook Pro 2013 (Big Sur)
+          1. Download file `.dmg` di bawah, buka, lalu seret **Muse Studio.app** ke folder **Applications**.
+          2. Jalankan 1x di Terminal:
+          ```bash
+          sudo xattr -rd com.apple.quarantine "/Applications/Muse Studio.app"
+          ```
+          3. Buka **Muse Studio** dari Applications!
+          NOTES_EOF
+          sed -i '' 's/^          //' /tmp/release_notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$DMG_FILE" --clobber
           else
             gh release create "$TAG" "$DMG_FILE" \
               --title "Muse Studio $TAG (macOS 11 Big Sur Intel x64)" \
-              --notes "Dibangun dari awal menggunakan Electron 37 (Chromium 138) khusus macOS 11 Big Sur (MacBook Pro 2013 Intel x86_64).
-
-### Fitur Utama
-- **Sesi Chromium Terisolasi per Akun**: Cookie & login Muse/Meta AI, Google AI Pro (Gemini), YouTube, FB/IG, TikTok, Shopee tersimpan permanen di disk (refresh tidak bikin sesi habis, tidak ada tombol Continue macet).
-- **Grup Tim @Mention & Standby**: Buat grup berisi banyak agen, perintah agen tertentu dengan \`@NamaPeran\`, agen lain otomatis membaca konteks grup & standby menunggu giliran.
-- **Studio Produksi (Preview → Revisi → ACC → Lanjut)**: Preview hasil teks/gambar/video, edit langsung, kirim catatan revisi + foto referensi, lalu ACC untuk lanjut ke tahap berikutnya.
-- **Hub Bisnis Gratis (Tanpa API Berbayar)**: Alur Bisnis Manual Builder, Affiliate Video (Shopee/TikTok + Export Script FFmpeg \`.sh\`), Multi-Muse Listing (Digital/Lagu/Shopee + Optimasi Screenshot Kompetitor + Export CSV).
-- **Auto-Post Multi-Akun**: Antrean posting untuk banyak akun YouTube, FB, IG, TikTok, Shopee.
-- **Mode Hemat RAM**: Kontrol maksimal tab Chromium aktif + tombol Bebaskan RAM 1-klik.
-
-### Cara Install di MacBook Pro 2013 (Big Sur)
-1. Download file \`.dmg\` di bawah, buka, lalu seret **Muse Studio.app** ke folder **Applications**.
-2. Karena aplikasi gratis tanpa sertifikat Apple Developer berbayar, jalankan 1x di Terminal:
-\`\`\`bash
-sudo xattr -rd com.apple.quarantine \"/Applications/Muse Studio.app\"
-\`\`\`
-3. Buka **Muse Studio** dari Applications!"
+              --notes-file /tmp/release_notes.md
           fi
