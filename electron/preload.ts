@@ -23,6 +23,11 @@ const api = {
   applyAccountConfig: (accountId: string): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke("webview:applyAccountConfig", accountId),
 
+  checkAccountIdentity: (
+    accountId: string
+  ): Promise<{ ok: boolean; ip?: string; country?: string; browserTz?: string; proxy?: string; error?: string }> =>
+    ipcRenderer.invoke("webview:checkIdentity", accountId),
+
   testProxy: (proxyUrl: string): Promise<{ ok: boolean; ip?: string; latencyMs?: number; error?: string }> =>
     ipcRenderer.invoke("proxy:test", proxyUrl),
 

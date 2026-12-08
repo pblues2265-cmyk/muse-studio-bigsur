@@ -213,6 +213,9 @@ export interface MuseApi {
     value?: string
   ) => Promise<{ ok: boolean }>;
   applyAccountConfig: (accountId: string) => Promise<{ ok: boolean }>;
+  checkAccountIdentity: (
+    accountId: string
+  ) => Promise<{ ok: boolean; ip?: string; country?: string; browserTz?: string; proxy?: string; error?: string }>;
   testProxy: (proxyUrl: string) => Promise<{ ok: boolean; ip?: string; latencyMs?: number; error?: string }>;
   hibernateOthers: (keepAccountId?: string) => Promise<{ ok: boolean; closed: number }>;
   clearAccountData: (accountId: string) => Promise<{ ok: boolean }>;

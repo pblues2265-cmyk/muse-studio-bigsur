@@ -102,11 +102,22 @@ function emitWebViewStatus(): void {
   mainWindow.webContents.send("webview:status", payload);
 }
 
+function localeForTimezone(tz: string): { locale: string; acceptLang: string } {
+  const t = (tz || "").toLowerCase();
+  if (t.includes("america/toronto")) return { locale: "en-CA", acceptLang: "en-CA,en;q=0.9" };
+  if (t.includes("america/")) return { locale: "en-US", acceptLang: "en-US,en;q=0.9" };
+  if (t.includes("tokyo")) return { locale: "ja-JP", acceptLang: "ja-JP,ja;q=0.9,en;q=0.8" };
+  if (t.includes("singapore")) return { locale: "en-SG", acceptLang: "en-SG,en;q=0.9" };
+  if (t.includes("london")) return { locale: "en-GB", acceptLang: "en-GB,en;q=0.9" };
+  return { locale: "id-ID", acceptLang: "id-ID,id;q=0.9,en;q=0.8" };
+}
+
 async function applySessionNetworkConfig(account: AccountItem): Promise<{
   auth?: { username: string; password: string };
 }> {
   const ses = session.fromPartition(getPartitionName(account.id));
-  ses.setUserAgent(CLEAN_CHROME_UA);
+  const { acceptLang } = localeForTimezone(account.timezone);
+  ses.setUserAgent(CLEAN_CHROME_UA, acceptLang);
 
   const parsed = parseProxyInput(account.proxy);
   if (parsed.proxyRules) {
@@ -117,25 +128,24 @@ async function applySessionNetworkConfig(account: AccountItem): Promise<{
   } else {
     await ses.setProxy({ mode: "system" });
   }
+  // Force existing sockets to close so the new proxy IP takes effect immediately
+  await ses.closeAllConnections().catch(() => {});
   return { auth: parsed.auth };
 }
 
 async function applyTimezoneOverride(wc: Electron.WebContents, timezone: string): Promise<void> {
   const tz = (timezone || "").trim();
-  if (!tz) return;
+  if (!tz || wc.isDestroyed()) return;
+  const { locale } = localeForTimezone(tz);
   try {
     if (!wc.debugger.isAttached()) {
       wc.debugger.attach("1.3");
     }
+    // IMPORTANT: Keep CDP attached! Detaching immediately resets Emulation overrides back to OS timezone.
     await wc.debugger.sendCommand("Emulation.setTimezoneOverride", { timezoneId: tz });
+    await wc.debugger.sendCommand("Emulation.setLocaleOverride", { locale }).catch(() => {});
   } catch {
-    // Some pages or states might reject debugger attach; non-fatal
-  } finally {
-    try {
-      if (wc.debugger.isAttached()) wc.debugger.detach();
-    } catch {
-      // ignore
-    }
+    // non-fatal
   }
 }
 
@@ -199,6 +209,7 @@ async function getOrCreateAccountView(account: AccountItem): Promise<ManagedView
 
   const wc = view.webContents;
   wc.setUserAgent(CLEAN_CHROME_UA);
+  wc.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
 
   // Handle popups (e.g., Google OAuth / Meta login popups) in the same isolated partition!
   wc.setWindowOpenHandler(({ url }) => {
@@ -257,7 +268,7 @@ async function getOrCreateAccountView(account: AccountItem): Promise<ManagedView
   managedViews.set(account.id, mv);
 
   if (account.timezone) {
-    applyTimezoneOverride(wc, account.timezone).catch(() => {});
+    await applyTimezoneOverride(wc, account.timezone);
   }
 
   const targetUrl = account.url || "https://muse.ai/";
@@ -395,13 +406,53 @@ function registerIpcHandlers(): void {
     if (!account) return { ok: false };
     const { auth } = await applySessionNetworkConfig(account);
     const mv = managedViews.get(accountId);
-    if (mv) {
+    if (mv && !mv.view.webContents.isDestroyed()) {
       mv.proxyAuth = auth;
-      if (account.timezone && !mv.view.webContents.isDestroyed()) {
+      if (account.timezone) {
         await applyTimezoneOverride(mv.view.webContents, account.timezone);
       }
+      mv.view.webContents.reloadIgnoringCache();
     }
     return { ok: true };
+  });
+
+  ipcMain.handle("webview:checkIdentity", async (_ev, accountId: string) => {
+    const account = store.get().accounts.find((a) => a.id === accountId);
+    if (!account) return { ok: false, error: "Akun tidak ditemukan" };
+    try {
+      const ses = session.fromPartition(getPartitionName(account.id));
+      let ip = "-";
+      let country = "-";
+      try {
+        const resp = await ses.fetch("https://ipwho.is/");
+        if (resp.ok) {
+          const j = (await resp.json()) as { ip?: string; country?: string; city?: string };
+          ip = j.ip || "-";
+          country = [j.city, j.country].filter(Boolean).join(", ") || "-";
+        }
+      } catch {
+        const resp2 = await ses.fetch("https://api.ipify.org?format=json");
+        if (resp2.ok) {
+          const j2 = (await resp2.json()) as { ip?: string };
+          ip = j2.ip || "-";
+        }
+      }
+
+      let browserTz = account.timezone || "-";
+      const mv = managedViews.get(accountId);
+      if (mv && !mv.view.webContents.isDestroyed()) {
+        try {
+          browserTz = await mv.view.webContents.executeJavaScript(
+            "Intl.DateTimeFormat().resolvedOptions().timeZone"
+          );
+        } catch {
+          // ignore
+        }
+      }
+      return { ok: true, ip, country, browserTz, proxy: account.proxy || "Langsung (Mac)" };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
   });
 
   ipcMain.handle("proxy:test", async (_ev, proxyUrl: string) => {

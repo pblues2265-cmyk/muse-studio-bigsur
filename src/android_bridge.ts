@@ -66,6 +66,7 @@ export function ensureMuseApi(): void {
     hideWebView: () => invokeAndroid("webview:hide"),
     navWebView: (action, value) => invokeAndroid("webview:nav", { action, value: value || "" }),
     applyAccountConfig: (accountId) => invokeAndroid("webview:applyAccountConfig", { accountId }),
+    checkAccountIdentity: async () => ({ ok: false, error: "Gunakan tombol Tes IP di menu Proxy & Timezone." }),
     testProxy: (proxyUrl) => invokeAndroid("proxy:test", { proxyUrl }),
     hibernateOthers: (keepAccountId) => invokeAndroid("webview:hibernateOthers", { keepAccountId: keepAccountId || "" }),
     clearAccountData: (accountId) => invokeAndroid("webview:clearAccountData", { accountId }),

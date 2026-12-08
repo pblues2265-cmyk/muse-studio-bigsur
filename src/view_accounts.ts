@@ -51,6 +51,7 @@ export function renderAccountsTab(rt: AppRuntime): string {
         <input id="wv-url-input" class="url-input" value="${esc(rt.webStatus.url || selected.url)}" />
         <span class="chip ${rt.webStatus.isLoading ? "amber" : "green"}">${rt.webStatus.isLoading ? "Memuat..." : "Chromium 138"}</span>
         ${selected.timezone ? `<span class="chip">${esc(selected.timezone)}</span>` : ""}
+        <button class="btn btn-sm" id="wv-check-id" type="button" title="Cek IP publik & Timezone asli yang terbaca di tab akun ini">🌐 Cek IP &amp; TZ</button>
         <button class="btn btn-sm" id="wv-capture" type="button" title="Salin jawaban terakhir di halaman ini">📋 Ambil Teks</button>
         <button class="btn btn-sm" id="wv-devtools" type="button" title="DevTools">⚙</button>
       </div>
@@ -203,6 +204,17 @@ export function bindAccountsTabEvents(rt: AppRuntime): void {
     if (ev.key === "Enter") {
       const val = (ev.target as HTMLInputElement).value.trim();
       if (val) window.museApi.navWebView("goto", val);
+    }
+  });
+
+  document.getElementById("wv-check-id")?.addEventListener("click", async () => {
+    if (!rt.selectedAccountId) return;
+    rt.toast("Mengecek IP publik & Timezone browser akun ini...");
+    const res = await window.museApi.checkAccountIdentity(rt.selectedAccountId);
+    if (res.ok) {
+      rt.toast(`IP: ${res.ip} (${res.country}) • TZ Browser: ${res.browserTz} • Proxy: ${res.proxy}`);
+    } else {
+      rt.toast(`Gagal cek IP: ${res.error}`);
     }
   });
 
