@@ -75,6 +75,10 @@ const api = {
     ipcRenderer.on("state:synced", handler);
     return () => ipcRenderer.removeListener("state:synced", handler);
   },
+  clashImportSub: (urlOrYaml: string, maxNodes?: number) =>
+    ipcRenderer.invoke("clash:importSub", urlOrYaml, maxNodes),
+  clashGetStatus: () => ipcRenderer.invoke("clash:status"),
+  clashStop: () => ipcRenderer.invoke("clash:stop"),
 };
 
 contextBridge.exposeInMainWorld("museApi", api);

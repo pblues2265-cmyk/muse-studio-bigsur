@@ -11,6 +11,7 @@ import {
   WebContentsView,
 } from "electron";
 import { StateStore } from "./store";
+import { ClashManager } from "./clash_manager";
 import {
   exportFullSyncBundle,
   LanSyncServer,
@@ -259,7 +260,7 @@ async function getOrCreateAccountView(account: AccountItem): Promise<ManagedView
     applyTimezoneOverride(wc, account.timezone).catch(() => {});
   }
 
-  const targetUrl = account.url || "https://www.meta.ai/";
+  const targetUrl = account.url || "https://muse.ai/";
   wc.loadURL(targetUrl).catch(() => {});
 
   return mv;
@@ -559,7 +560,123 @@ function registerIpcHandlers(): void {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
   });
+
+  const lanSync = new LanSyncServer();
+
+  const applyImportedBundle = async (bundle: FullSyncBundle): Promise<{ accounts: number; cookies: number }> => {
+    store.set(bundle.state);
+    const restoredCookies = await restoreCookiesFromBundle(bundle);
+    for (const acc of bundle.state.accounts) {
+      await applySessionNetworkConfig(acc).catch(() => {});
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("state:synced", bundle.state);
+    }
+    return { accounts: bundle.state.accounts.length, cookies: restoredCookies };
+  };
+
+  ipcMain.handle("sync:status", () => lanSync.getStatus());
+
+  ipcMain.handle("sync:startServer", async () => {
+    try {
+      const status = await lanSync.start(
+        () => store.get(),
+        async (bundle) => {
+          await applyImportedBundle(bundle);
+        }
+      );
+      return { ok: true, status };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err), status: lanSync.getStatus() };
+    }
+  });
+
+  ipcMain.handle("sync:stopServer", () => {
+    return { ok: true, status: lanSync.stop() };
+  });
+
+  ipcMain.handle("sync:exportFile", async () => {
+    if (!mainWindow) return { ok: false, error: "Window tidak siap" };
+    const bundle = await exportFullSyncBundle(store.get());
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: "Export File Sinkronisasi Lengkap (Akun + Cookie + Proxy + Timezone + Semua Data)",
+      defaultPath: path.join(app.getPath("downloads"), "MuseStudio-FullSync.msync.json"),
+      filters: [{ name: "Muse Studio Sync Bundle", extensions: ["json"] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false };
+    fs.writeFileSync(res.filePath, JSON.stringify(bundle), "utf-8");
+    shell.showItemInFolder(res.filePath);
+    const totalCookies = Object.values(bundle.accountCookies).reduce((acc, l) => acc + l.length, 0);
+    return { ok: true, filePath: res.filePath, accounts: bundle.state.accounts.length, cookies: totalCookies };
+  });
+
+  ipcMain.handle("sync:importFile", async () => {
+    if (!mainWindow) return { ok: false, error: "Window tidak siap" };
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: "Pilih File Sinkronisasi Muse Studio (.msync.json)",
+      properties: ["openFile"],
+      filters: [{ name: "Muse Studio Sync Bundle", extensions: ["json"] }],
+    });
+    if (res.canceled || !res.filePaths[0]) return { ok: false };
+    try {
+      const raw = fs.readFileSync(res.filePaths[0], "utf-8");
+      const bundle = JSON.parse(raw) as FullSyncBundle;
+      if (!bundle || !bundle.state) return { ok: false, error: "File bukan bundle Muse Studio yang valid." };
+      const stats = await applyImportedBundle(bundle);
+      return { ok: true, state: store.get(), ...stats };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle("sync:pullLan", async (_ev, hostPort: string, pin: string) => {
+    try {
+      const base = /^https?:\/\//i.test(hostPort.trim()) ? hostPort.trim() : `http://${hostPort.trim()}`;
+      const resp = await fetch(`${base.replace(/\/$/, "")}/api/sync?pin=${encodeURIComponent(pin.trim())}`);
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => `HTTP ${resp.status}`);
+        return { ok: false, error: errText };
+      }
+      const bundle = (await resp.json()) as FullSyncBundle;
+      const stats = await applyImportedBundle(bundle);
+      return { ok: true, state: store.get(), ...stats };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle("sync:pushLan", async (_ev, hostPort: string, pin: string) => {
+    try {
+      const base = /^https?:\/\//i.test(hostPort.trim()) ? hostPort.trim() : `http://${hostPort.trim()}`;
+      const bundle = await exportFullSyncBundle(store.get());
+      const resp = await fetch(`${base.replace(/\/$/, "")}/api/sync?pin=${encodeURIComponent(pin.trim())}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Sync-Pin": pin.trim() },
+        body: JSON.stringify(bundle),
+      });
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => `HTTP ${resp.status}`);
+        return { ok: false, error: errText };
+      }
+      return { ok: true, accounts: bundle.state.accounts.length };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle("clash:status", () => clashManager.getStatus());
+
+  ipcMain.handle("clash:importSub", async (_ev, urlOrYaml: string, maxNodes?: number) => {
+    return clashManager.importSubscription(urlOrYaml, maxNodes ?? 15);
+  });
+
+  ipcMain.handle("clash:stop", () => {
+    clashManager.stop();
+    return { ok: true, status: clashManager.getStatus() };
+  });
 }
+
+let clashManager: ClashManager;
 
 // Optimize Chromium flags for MacBook Pro 2013 (Intel Big Sur) low-RAM stability
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
@@ -567,6 +684,8 @@ app.commandLine.appendSwitch("enable-gpu-rasterization");
 
 app.whenReady().then(() => {
   store = new StateStore();
+  clashManager = new ClashManager();
+  clashManager.autoStartIfConfigured();
   registerIpcHandlers();
   createMainWindow();
 
@@ -575,6 +694,10 @@ app.whenReady().then(() => {
       createMainWindow();
     }
   });
+});
+
+app.on("before-quit", () => {
+  clashManager?.stop();
 });
 
 app.on("window-all-closed", () => {

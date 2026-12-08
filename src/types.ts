@@ -1,6 +1,7 @@
-export type AccountRole = "muse_video" | "muse_text" | "google_pro" | "publisher";
+export type AccountRole = "" | "muse_video" | "muse_text" | "google_pro" | "publisher";
 
 export type PlatformPresetId =
+  | ""
   | "muse"
   | "gemini"
   | "youtube_studio"
@@ -245,6 +246,24 @@ export interface MuseApi {
     pin: string
   ) => Promise<{ ok: boolean; accounts?: number; error?: string }>;
   onStateSynced?: (cb: (nextState: AppState) => void) => () => void;
+  clashImportSub: (
+    urlOrYaml: string,
+    maxNodes?: number
+  ) => Promise<{
+    ok: boolean;
+    nodes: Array<{ label: string; url: string; timezone: string; nodeType: string }>;
+    error?: string;
+    status?: ClashRuntimeStatus;
+  }>;
+  clashGetStatus: () => Promise<ClashRuntimeStatus>;
+  clashStop: () => Promise<{ ok: boolean; status?: ClashRuntimeStatus }>;
+}
+
+export interface ClashRuntimeStatus {
+  running: boolean;
+  binaryAvailable: boolean;
+  nodeCount: number;
+  lastError: string;
 }
 
 export interface LanSyncStatus {

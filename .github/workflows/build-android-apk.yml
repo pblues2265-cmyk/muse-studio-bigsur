@@ -61,7 +61,7 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p release-android
-          cp android/app/build/outputs/apk/release/app-release.apk release-android/Muse-Studio-v1.1.0-android.apk
+          cp android/app/build/outputs/apk/release/app-release.apk release-android/Muse-Studio-v1.2.0-android.apk
           ls -lh release-android/
 
       - name: Upload APK artifact
@@ -79,7 +79,7 @@ jobs:
           if [ -z "$TAG" ]; then
             TAG="${GITHUB_REF_NAME}"
           fi
-          APK_FILE="release-android/Muse-Studio-v1.1.0-android.apk"
+          APK_FILE="release-android/Muse-Studio-v1.2.0-android.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_FILE" --clobber
           else

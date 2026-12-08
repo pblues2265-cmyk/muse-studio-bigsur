@@ -92,6 +92,13 @@ export function ensureMuseApi(): void {
       stateSyncListeners.add(cb);
       return () => stateSyncListeners.delete(cb);
     },
+    clashImportSub: async () => ({
+      ok: false,
+      nodes: [],
+      error: "Import Clash YAML otomatis berjalan di Muse Studio Mac (mihomo). Di Android, gunakan Clash Meta for Android lalu sinkronkan dari Mac.",
+    }),
+    clashGetStatus: async () => ({ running: false, binaryAvailable: false, nodeCount: 0, lastError: "" }),
+    clashStop: async () => ({ ok: true }),
   };
 
   window.museApi = androidApi;

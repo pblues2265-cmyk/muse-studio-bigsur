@@ -562,7 +562,7 @@ class MainActivity : AppCompatActivity() {
                     if (activeAccountId != accountId) {
                         saveActiveAccountCookies()
                         activeAccountId = accountId
-                        activeAccountUrl = acc.optString("url", "https://www.meta.ai/")
+                        activeAccountUrl = acc.optString("url", "https://muse.ai/")
                         activeAccountTimezone = acc.optString("timezone", "Asia/Jakarta")
                         applyProxyForAccount(acc.optString("proxy", "")) {
                             restoreCookiesForAccount(accountId) {

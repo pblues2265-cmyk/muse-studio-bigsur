@@ -1,6 +1,7 @@
-export type AccountRole = "muse_video" | "muse_text" | "google_pro" | "publisher";
+export type AccountRole = "" | "muse_video" | "muse_text" | "google_pro" | "publisher";
 
 export type PlatformPresetId =
+  | ""
   | "muse"
   | "gemini"
   | "youtube_studio"

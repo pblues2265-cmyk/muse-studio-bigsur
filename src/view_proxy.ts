@@ -7,6 +7,10 @@ let proxyUrlDraft = "";
 let proxyTzDraft = "America/New_York";
 let proxyBulkDraft = "";
 let testingProxyId: string | null = null;
+let clashSubDraft = "https://github.com/Au1rxx/free-vpn-subscriptions/raw/main/output/clash.yaml";
+let clashMaxNodes = 15;
+let clashBusy = false;
+let clashRunningStatus = { running: false, binaryAvailable: true, nodeCount: 0, lastError: "" };
 
 export function renderProxyTab(rt: AppRuntime): string {
   const proxies = rt.state.proxies || [];
@@ -14,7 +18,7 @@ export function renderProxyTab(rt: AppRuntime): string {
 
   const proxyRowsHtml =
     proxies.length === 0
-      ? `<tr><td colspan="4" style="color:var(--text-muted);text-align:center;">Belum ada proxy tersimpan. Tambahkan di atas atau paste banyak proxy sekaligus.</td></tr>`
+      ? `<tr><td colspan="4" style="color:var(--text-muted);text-align:center;">Belum ada proxy tersimpan. Import URL Clash YAML di atas atau tambahkan proxy manual.</td></tr>`
       : proxies
           .map(
             (p) => `
@@ -83,17 +87,34 @@ export function renderProxyTab(rt: AppRuntime): string {
     <div class="page-wrap">
       <div class="page-topbar">
         <div>
-          <div class="pane-title">🛡 Proxy / VPN &amp; Zona Waktu (Timezone) per Akun</div>
-          <div class="subtext" style="margin:0;">Kelola daftar proxy HTTP/SOCKS5, tes IP &amp; ping langsung, lalu pasang Proxy + Timezone (USA/Canada/Jepang/ID/SG) ke akun secara cepat.</div>
+          <div class="pane-title">🛡 Proxy / VPN (Clash YAML Otomatis) &amp; Zona Waktu (Timezone)</div>
+          <div class="subtext" style="margin:0;">Tempel link <code>clash.yaml</code> (VLESS/VMess/Trojan/SS) atau proxy HTTP/SOCKS5 manual — otomatis jadi port proxy per akun!</div>
         </div>
         <div class="row-flex">
           <button class="btn btn-primary btn-sm" id="btn-px-distribute" type="button">🔀 Bagi Rata Proxy ke Semua Akun AI</button>
         </div>
       </div>
       <div class="page-body">
+        <div class="card" style="margin-bottom:14px;border-color:rgba(59,130,246,0.45);">
+          <div class="card-title">
+            <span>📥 Import Subscription Clash YAML (VLESS / VMess / Trojan / SS) — Otomatis Tanpa Aplikasi Tambahan</span>
+            <span class="chip ${clashRunningStatus.running ? "green" : ""}">${clashRunningStatus.running ? `Mesin Clash Aktif (${clashRunningStatus.nodeCount} node)` : "Clash Standby"}</span>
+          </div>
+          <p class="subtext">Tempel URL <code>clash.yaml</code> (atau isi YAML langsung). Muse Studio akan menyalakan mesin <strong>mihomo (Clash Meta)</strong> bawaan di latar belakang dan membuat port lokal terpisah untuk tiap server!</p>
+          <div class="row-flex" style="margin-bottom:8px;">
+            <input id="px-clash-url" class="input" style="flex:3;" value="${esc(clashSubDraft)}" placeholder="https://github.com/.../clash.yaml" />
+            <input id="px-clash-max" class="input" style="width:120px;" type="number" min="1" max="35" value="${clashMaxNodes}" title="Jumlah node maksimal" />
+          </div>
+          <div class="row-flex">
+            <button class="btn btn-primary" id="btn-px-clash-import" ${clashBusy ? "disabled" : ""} type="button">${clashBusy ? "⏳ Mengunduh & Menjalankan Clash..." : "⚡ Import & Jalankan Clash YAML"}</button>
+            ${clashRunningStatus.running ? `<button class="btn btn-danger btn-sm" id="btn-px-clash-stop" type="button">⏹ Matikan Mesin Clash</button>` : ""}
+          </div>
+          ${clashRunningStatus.lastError ? `<div class="subtext" style="color:#fca5a5;margin:6px 0 0;">⚠ ${esc(clashRunningStatus.lastError)}</div>` : ""}
+        </div>
+
         <div class="grid-2" style="margin-bottom:14px;">
           <div class="card">
-            <div class="card-title">Tambah 1 Proxy Baru</div>
+            <div class="card-title">Tambah 1 Proxy Manual (HTTP / SOCKS5)</div>
             <div class="field-group">
               <label class="field-label">Label Proxy (contoh: USA Proxy 1, Jepang Residential)</label>
               <input id="px-label" class="input" value="${esc(proxyLabelDraft)}" placeholder="USA Proxy 1" />
@@ -149,6 +170,58 @@ export function renderProxyTab(rt: AppRuntime): string {
 }
 
 export function bindProxyTabEvents(rt: AppRuntime): void {
+  window.museApi
+    .clashGetStatus()
+    .then((st) => {
+      if (st && (st.running !== clashRunningStatus.running || st.nodeCount !== clashRunningStatus.nodeCount)) {
+        clashRunningStatus = st;
+        rt.render();
+      }
+    })
+    .catch(() => {});
+
+  document.getElementById("px-clash-url")?.addEventListener("input", (e) => {
+    clashSubDraft = (e.target as HTMLInputElement).value;
+  });
+  document.getElementById("px-clash-max")?.addEventListener("input", (e) => {
+    clashMaxNodes = Math.max(1, Math.min(35, Number((e.target as HTMLInputElement).value || 15)));
+  });
+
+  document.getElementById("btn-px-clash-import")?.addEventListener("click", async () => {
+    if (!clashSubDraft.trim() || clashBusy) return;
+    clashBusy = true;
+    rt.render();
+    const res = await window.museApi.clashImportSub(clashSubDraft.trim(), clashMaxNodes);
+    clashBusy = false;
+    if (res.status) clashRunningStatus = res.status;
+    if (res.ok && res.nodes.length > 0) {
+      // Remove previous Clash auto-generated entries so list stays clean
+      rt.state.proxies = rt.state.proxies.filter(
+        (p) => !p.url.startsWith("http://127.0.0.1:1789")
+      );
+      for (const node of res.nodes) {
+        rt.state.proxies.push({
+          id: uid("px"),
+          label: node.label,
+          url: node.url,
+          timezone: node.timezone,
+        });
+      }
+      await rt.persist();
+      rt.toast(`Berhasil! ${res.nodes.length} port Clash aktif & masuk daftar proxy. Klik 'Tes IP' atau 'Bagi Rata Proxy'!`);
+    } else {
+      rt.toast(res.error || "Gagal import Clash YAML.");
+    }
+    rt.render();
+  });
+
+  document.getElementById("btn-px-clash-stop")?.addEventListener("click", async () => {
+    const res = await window.museApi.clashStop();
+    if (res.status) clashRunningStatus = res.status;
+    rt.toast("Mesin Clash dimatikan.");
+    rt.render();
+  });
+
   document.getElementById("px-label")?.addEventListener("input", (e) => {
     proxyLabelDraft = (e.target as HTMLInputElement).value;
   });

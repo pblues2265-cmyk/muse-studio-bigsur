@@ -13,12 +13,12 @@ export interface PlatformPreset {
 export const PLATFORM_PRESETS: PlatformPreset[] = [
   {
     id: "muse",
-    name: "Muse / Meta AI",
+    name: "Muse AI",
     shortName: "Muse",
-    defaultUrl: "https://www.meta.ai/",
+    defaultUrl: "https://muse.ai/",
     defaultRole: "muse_video",
     badgeColor: "#3b82f6",
-    hint: "AI Video & Teks (Gratis, login tersimpan permanen di Chromium)",
+    hint: "AI Video & Teks (https://muse.ai/ — login tersimpan permanen di Chromium)",
   },
   {
     id: "gemini",
@@ -124,10 +124,22 @@ export const TIMEZONE_PRESETS = [
 ];
 
 export function getPreset(id: PlatformPresetId): PlatformPreset {
+  if (!id) {
+    return {
+      id: "",
+      name: "Belum diatur",
+      shortName: "Umum",
+      defaultUrl: "",
+      defaultRole: "",
+      badgeColor: "#64748b",
+      hint: "Atur platform nanti",
+    };
+  }
   return PLATFORM_PRESETS.find((p) => p.id === id) || PLATFORM_PRESETS[PLATFORM_PRESETS.length - 1];
 }
 
 export function roleLabel(role: AccountRole): string {
+  if (!role) return "Belum diatur";
   if (role === "muse_video") return "Muse Video";
   if (role === "muse_text") return "Muse Teks";
   if (role === "google_pro") return "Google AI Pro";

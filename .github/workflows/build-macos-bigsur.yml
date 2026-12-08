@@ -39,6 +39,15 @@ jobs:
           npm run typecheck
           npm run build
 
+      - name: Download Mihomo (Clash Meta) macOS Intel Big Sur binary
+        run: |
+          mkdir -p build/bin
+          curl -fSL "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-darwin-amd64-v1-go120-v1.19.34.gz" -o /tmp/mihomo.gz
+          gunzip -c /tmp/mihomo.gz > build/bin/mihomo
+          chmod +x build/bin/mihomo
+          file build/bin/mihomo
+          ls -lh build/bin/mihomo
+
       - name: Package macOS Big Sur Intel x64 DMG
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"

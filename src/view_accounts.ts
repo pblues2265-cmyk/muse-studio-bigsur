@@ -220,9 +220,9 @@ export function bindAccountsTabEvents(rt: AppRuntime): void {
 
 export function renderAccountModal(rt: AppRuntime, editId?: string): string {
   const existing = editId ? rt.state.accounts.find((a) => a.id === editId) : null;
-  const platform: PlatformPresetId = existing?.platform || "muse";
+  const platform: PlatformPresetId = existing ? existing.platform : "";
   const preset = getPreset(platform);
-  const role: AccountRole = existing?.role || preset.defaultRole;
+  const role: AccountRole = existing ? existing.role : "";
   const tz = existing?.timezone || rt.state.settings.defaultTimezone || "Asia/Jakarta";
 
   return `
@@ -234,8 +234,9 @@ export function renderAccountModal(rt: AppRuntime, editId?: string): string {
         </div>
 
         <div class="field-group">
-          <label class="field-label">Platform / Layanan Gratis</label>
+          <label class="field-label">Platform / Layanan Gratis (boleh dikosongkan untuk diatur nanti)</label>
           <select id="acct-form-platform" class="select">
+            <option value="" ${platform === "" ? "selected" : ""}>-- Kosong (Atur Nanti) --</option>
             ${PLATFORM_PRESETS.map(
               (p) => `<option value="${esc(p.id)}" ${p.id === platform ? "selected" : ""}>${esc(p.name)} — ${esc(p.hint)}</option>`
             ).join("")}
@@ -249,12 +250,13 @@ export function renderAccountModal(rt: AppRuntime, editId?: string): string {
 
         <div class="field-group">
           <label class="field-label">URL Masuk</label>
-          <input id="acct-form-url" class="input" value="${esc(existing?.url || preset.defaultUrl)}" />
+          <input id="acct-form-url" class="input" value="${esc(existing?.url || preset.defaultUrl || "https://muse.ai/")}" placeholder="https://muse.ai/" />
         </div>
 
         <div class="field-group">
-          <label class="field-label">Peran di Hub Bisnis &amp; Studio</label>
+          <label class="field-label">Peran di Hub Bisnis &amp; Studio (boleh dikosongkan untuk diatur nanti)</label>
           <select id="acct-form-role" class="select">
+            <option value="" ${role === "" ? "selected" : ""}>-- Kosong (Atur Nanti) --</option>
             <option value="muse_video" ${role === "muse_video" ? "selected" : ""}>Muse Video (Bisa Generate Video)</option>
             <option value="muse_text" ${role === "muse_text" ? "selected" : ""}>Muse Teks (Script, SEO, Listing)</option>
             <option value="google_pro" ${role === "google_pro" ? "selected" : ""}>Google AI Pro (Vision Screenshot, Riset, Desain)</option>
@@ -264,7 +266,7 @@ export function renderAccountModal(rt: AppRuntime, editId?: string): string {
 
         <div class="field-group">
           <label class="field-label">Proxy / VPN Khusus Akun Ini (opsional, kosongkan jika pakai jaringan Mac)</label>
-          <input id="acct-form-proxy" class="input" value="${esc(existing?.proxy || "")}" placeholder="socks5://user:pass@ip:port atau http://ip:port" />
+          <input id="acct-form-proxy" class="input" value="${esc(existing?.proxy || "")}" placeholder="http://127.0.0.1:17891 atau socks5://user:pass@ip:port" />
         </div>
 
         <div class="field-group">
@@ -298,12 +300,13 @@ export function bindAccountModalEvents(rt: AppRuntime, editId?: string): void {
 
   document.getElementById("acct-form-platform")?.addEventListener("change", (ev) => {
     const pid = (ev.target as HTMLSelectElement).value as PlatformPresetId;
+    if (!pid) return;
     const p = getPreset(pid);
     const urlEl = document.getElementById("acct-form-url") as HTMLInputElement | null;
     const roleEl = document.getElementById("acct-form-role") as HTMLSelectElement | null;
     const aliasEl = document.getElementById("acct-form-alias") as HTMLInputElement | null;
-    if (urlEl) urlEl.value = p.defaultUrl;
-    if (roleEl) roleEl.value = p.defaultRole;
+    if (urlEl && p.defaultUrl) urlEl.value = p.defaultUrl;
+    if (roleEl && !roleEl.value) roleEl.value = p.defaultRole;
     if (aliasEl && !aliasEl.value.trim()) {
       const count = rt.state.accounts.filter((a) => a.platform === pid).length + 1;
       aliasEl.value = `${p.shortName} ${count}`;
@@ -321,12 +324,12 @@ export function bindAccountModalEvents(rt: AppRuntime, editId?: string): void {
     const platform = (document.getElementById("acct-form-platform") as HTMLSelectElement).value as PlatformPresetId;
     const preset = getPreset(platform);
     const aliasRaw = (document.getElementById("acct-form-alias") as HTMLInputElement).value.trim();
-    const url = (document.getElementById("acct-form-url") as HTMLInputElement).value.trim() || preset.defaultUrl;
+    const url = (document.getElementById("acct-form-url") as HTMLInputElement).value.trim() || preset.defaultUrl || "https://muse.ai/";
     const role = (document.getElementById("acct-form-role") as HTMLSelectElement).value as AccountRole;
     const proxy = (document.getElementById("acct-form-proxy") as HTMLInputElement).value.trim();
     const timezone = (document.getElementById("acct-form-tz") as HTMLSelectElement).value;
 
-    const alias = aliasRaw || `${preset.shortName} ${rt.state.accounts.length + 1}`;
+    const alias = aliasRaw || `${preset.shortName || "Akun"} ${rt.state.accounts.length + 1}`;
     const now = Date.now();
 
     if (editId) {
